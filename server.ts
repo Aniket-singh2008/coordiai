@@ -156,6 +156,70 @@ async function startServer() {
     res.json({ enabled: true, accounts });
   });
 
+  // Single-hop bootstrap endpoint: returns available perspectives + default admin session in 1 request
+  app.get('/api/auth/bootstrap', (_req, res) => {
+    if (!DEMO_AUTH_ENABLED) {
+      res.json({ enabled: false, accounts: [], token: null, user: null });
+      return;
+    }
+    const accounts = db
+      .prepare(
+        `SELECT u.id, u.email, u.full_name, u.role, u.department_id,
+                d.code as department_code, d.name as department_name
+         FROM users u
+         LEFT JOIN departments d ON d.id = u.department_id
+         WHERE u.is_demo = 1 AND u.is_active = 1
+         ORDER BY CASE u.role WHEN 'admin' THEN 1 WHEN 'officer' THEN 2 ELSE 3 END, d.name ASC`
+      )
+      .all() as Array<{
+      id: string;
+      email: string;
+      full_name: string;
+      role: 'admin' | 'officer' | 'citizen';
+      department_id: string | null;
+      department_code: string | null;
+      department_name: string | null;
+    }>;
+
+    const defaultAccount = accounts.find((a) => a.role === 'admin') || accounts[0];
+    if (!defaultAccount) {
+      res.json({ enabled: true, accounts: [], token: null, user: null });
+      return;
+    }
+
+    const token = signSessionToken({
+      userId: defaultAccount.id,
+      email: defaultAccount.email,
+      fullName: defaultAccount.full_name,
+      role: defaultAccount.role,
+      departmentId: defaultAccount.department_id,
+      departmentCode: defaultAccount.department_code,
+      departmentName: defaultAccount.department_name,
+    });
+
+    res.json({
+      enabled: true,
+      accounts: accounts.map((a) => ({
+        id: a.id,
+        email: a.email,
+        full_name: a.full_name,
+        role: a.role,
+        department_code: a.department_code,
+        department_name: a.department_name,
+      })),
+      token,
+      user: {
+        id: defaultAccount.id,
+        email: defaultAccount.email,
+        fullName: defaultAccount.full_name,
+        role: defaultAccount.role,
+        departmentId: defaultAccount.department_id,
+        departmentCode: defaultAccount.department_code,
+        departmentName: defaultAccount.department_name,
+      },
+    });
+  });
+
   app.post('/api/auth/demo-login', (req, res) => {
     if (!DEMO_AUTH_ENABLED) {
       res.status(403).json({ error: 'Demonstration quick-access login is disabled in this environment.' });
@@ -2268,22 +2332,41 @@ async function startServer() {
   // =========================================================================
   // VITE MIDDLEWARE (DEV) / STATIC DIST (PROD)
   // =========================================================================
+  let devVite: Awaited<ReturnType<typeof createViteServer>> | null = null;
   if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
+    const assetsImagesDir = path.resolve(process.cwd(), 'src/assets/images');
+    if (fs.existsSync(assetsImagesDir)) {
+      app.use('/src/assets/images', express.static(assetsImagesDir, { maxAge: '7d', immutable: false }));
+    }
+    devVite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
-    app.use(vite.middlewares);
+    app.use(devVite.middlewares);
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        maxAge: '7d',
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`CoordiAI server running on http://0.0.0.0:${PORT}`);
+    if (devVite) {
+      void devVite.warmupRequest('/src/main.tsx').catch(() => {});
+      void devVite.warmupRequest('/src/index.css').catch(() => {});
+    }
   });
 }
 

@@ -177,6 +177,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                       src="/src/assets/images/hero_civic_command_1797137463410.jpg"
                       alt="Metropolitan municipal operations and urban infrastructure coordination center"
                       referrerPolicy="no-referrer"
+                      decoding="async"
+                      fetchPriority="high"
                       onError={() => setHeroImgError(true)}
                       className="w-full h-full object-cover"
                     />
@@ -650,6 +652,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                       src="/src/assets/images/urban_infrastructure_coordination_1797137463159.jpg"
                       alt="Municipal engineers coordinating underground water utilities and road resurfacing"
                       referrerPolicy="no-referrer"
+                      loading="lazy"
+                      decoding="async"
                       onError={() => setFieldImgError(true)}
                       className="w-full h-full object-cover"
                     />

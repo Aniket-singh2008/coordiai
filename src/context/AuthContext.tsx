@@ -49,20 +49,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     (async () => {
       try {
-        const listRes = await apiRequest<{ enabled: boolean; accounts: DemoAccount[] }>(
-          '/api/auth/demo-accounts'
-        );
-        const accounts = listRes.accounts || [];
-        if (active) setPerspectives(accounts);
-
-        const defaultAdmin = accounts.find((a) => a.role === 'admin') || accounts[0];
-        if (defaultAdmin) {
-          const sessionRes = await apiRequest<{ token: string; user: AuthUser }>('/api/auth/demo-login', {
-            method: 'POST',
-            body: { userId: defaultAdmin.id },
-          });
-          if (active) {
-            applySession(sessionRes.token, sessionRes.user);
+        const res = await apiRequest<{
+          enabled: boolean;
+          accounts: DemoAccount[];
+          token: string | null;
+          user: AuthUser | null;
+        }>('/api/auth/bootstrap');
+        if (active) {
+          setPerspectives(res.accounts || []);
+          if (res.token && res.user) {
+            applySession(res.token, res.user);
           }
         }
       } catch {

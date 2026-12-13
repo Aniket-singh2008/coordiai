@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { Suspense, lazy, useEffect, useState, useCallback } from 'react';
 import { motion } from 'motion/react';
 import {
   LayoutDashboard,
@@ -21,19 +21,44 @@ import {
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { apiRequest } from './lib/api';
 import { LandingPage } from './pages/LandingPage';
-import { SubmitComplaintPage } from './pages/SubmitComplaintPage';
-import { TrackComplaintPage } from './pages/TrackComplaintPage';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
-import { ComplaintDetailPage } from './pages/ComplaintDetailPage';
-import { DepartmentsPage } from './pages/DepartmentsPage';
-import { TasksManagementPage } from './pages/TasksManagementPage';
-import { WorkflowDagPage } from './pages/WorkflowDagPage';
-import { OfficerDashboardPage } from './pages/OfficerDashboardPage';
-import { AnalyticsMapPage } from './pages/AnalyticsMapPage';
-import { UsersManagementPage } from './pages/UsersManagementPage';
-import { NotificationsPage } from './pages/NotificationsPage';
-import { SettingsPage } from './pages/SettingsPage';
 import type { NotificationItem } from './types';
+
+const SubmitComplaintPage = lazy(() =>
+  import('./pages/SubmitComplaintPage').then((m) => ({ default: m.SubmitComplaintPage }))
+);
+const TrackComplaintPage = lazy(() =>
+  import('./pages/TrackComplaintPage').then((m) => ({ default: m.TrackComplaintPage }))
+);
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+const ComplaintDetailPage = lazy(() =>
+  import('./pages/ComplaintDetailPage').then((m) => ({ default: m.ComplaintDetailPage }))
+);
+const DepartmentsPage = lazy(() =>
+  import('./pages/DepartmentsPage').then((m) => ({ default: m.DepartmentsPage }))
+);
+const TasksManagementPage = lazy(() =>
+  import('./pages/TasksManagementPage').then((m) => ({ default: m.TasksManagementPage }))
+);
+const WorkflowDagPage = lazy(() =>
+  import('./pages/WorkflowDagPage').then((m) => ({ default: m.WorkflowDagPage }))
+);
+const OfficerDashboardPage = lazy(() =>
+  import('./pages/OfficerDashboardPage').then((m) => ({ default: m.OfficerDashboardPage }))
+);
+const AnalyticsMapPage = lazy(() =>
+  import('./pages/AnalyticsMapPage').then((m) => ({ default: m.AnalyticsMapPage }))
+);
+const UsersManagementPage = lazy(() =>
+  import('./pages/UsersManagementPage').then((m) => ({ default: m.UsersManagementPage }))
+);
+const NotificationsPage = lazy(() =>
+  import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
 
 function parseRoute(fullUrl: string): { path: string; params: URLSearchParams } {
   const [rawPath, rawSearch] = fullUrl.split('?');
@@ -485,9 +510,18 @@ function AppShell() {
             key={`${path}-${user.id}`}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           >
-            {renderMainContent()}
+            <Suspense
+              fallback={
+                <div className="py-16 flex flex-col items-center justify-center gap-2 text-slate-500">
+                  <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                  <p className="text-xs font-mono">Loading workspace module...</p>
+                </div>
+              }
+            >
+              {renderMainContent()}
+            </Suspense>
           </motion.div>
         </main>
       </div>
