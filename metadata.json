@@ -1,0 +1,6 @@
+{
+  "name": "CoordiAI",
+  "description": "AI-Powered Interdepartmental Coordination & Civic Intelligence Platform with Gemini structured analysis, dependency-aware DAG workflow orchestration, and real-time bottleneck detection.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
