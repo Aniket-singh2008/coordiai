@@ -36,7 +36,7 @@ interface PublicStats {
 type SimStage = 'initial' | 'water_done' | 'road_done';
 
 export function LandingPage({ onNavigate }: LandingPageProps) {
-  const { switchPerspective } = useAuth();
+  const { user, switchPerspective } = useAuth();
   const [stats, setStats] = useState<PublicStats | null>(null);
   const [heroImgError, setHeroImgError] = useState(false);
   const [fieldImgError, setFieldImgError] = useState(false);
@@ -49,11 +49,16 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
   }, []);
 
   const enterWorkspaceAs = async (userId: string, route: string) => {
+    if (user?.id === userId) {
+      onNavigate(route);
+      return;
+    }
     try {
       await switchPerspective(userId);
-    } finally {
-      onNavigate(route);
+    } catch {
+      // AppShell will auto-recover or present retry if server is unreachable
     }
+    onNavigate(route);
   };
 
   const waterDone = simStage === 'water_done' || simStage === 'road_done';

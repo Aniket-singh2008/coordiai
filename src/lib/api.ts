@@ -27,18 +27,35 @@ export async function apiRequest<T>(
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(path, {
-    method: options.method || 'GET',
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: options.method || 'GET',
+      headers,
+      credentials: 'same-origin',
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('Request timed out. Please try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   const text = await response.text();
   let data: unknown = {};
+  let parsedJson = true;
   if (text) {
     try {
       data = JSON.parse(text);
     } catch {
+      parsedJson = false;
       data = { error: text };
     }
   }
@@ -49,6 +66,10 @@ export async function apiRequest<T>(
         ? String((data as { error: unknown }).error)
         : `Request failed with status ${response.status}`;
     throw new Error(errMsg);
+  }
+
+  if (text && !parsedJson && path.startsWith('/api/')) {
+    throw new Error('Unexpected non-JSON response from server. Retrying connection...');
   }
 
   return data as T;

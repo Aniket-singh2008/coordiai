@@ -158,28 +158,36 @@ async function startServer() {
 
   // Single-hop bootstrap endpoint: returns available perspectives + default admin session in 1 request
   app.get('/api/auth/bootstrap', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     if (!DEMO_AUTH_ENABLED) {
       res.json({ enabled: false, accounts: [], token: null, user: null });
       return;
     }
-    const accounts = db
-      .prepare(
-        `SELECT u.id, u.email, u.full_name, u.role, u.department_id,
-                d.code as department_code, d.name as department_name
-         FROM users u
-         LEFT JOIN departments d ON d.id = u.department_id
-         WHERE u.is_demo = 1 AND u.is_active = 1
-         ORDER BY CASE u.role WHEN 'admin' THEN 1 WHEN 'officer' THEN 2 ELSE 3 END, d.name ASC`
-      )
-      .all() as Array<{
-      id: string;
-      email: string;
-      full_name: string;
-      role: 'admin' | 'officer' | 'citizen';
-      department_id: string | null;
-      department_code: string | null;
-      department_name: string | null;
-    }>;
+    const queryAccounts = () =>
+      db
+        .prepare(
+          `SELECT u.id, u.email, u.full_name, u.role, u.department_id,
+                  d.code as department_code, d.name as department_name
+           FROM users u
+           LEFT JOIN departments d ON d.id = u.department_id
+           WHERE u.is_demo = 1 AND u.is_active = 1
+           ORDER BY CASE u.role WHEN 'admin' THEN 1 WHEN 'officer' THEN 2 ELSE 3 END, d.name ASC`
+        )
+        .all() as Array<{
+        id: string;
+        email: string;
+        full_name: string;
+        role: 'admin' | 'officer' | 'citizen';
+        department_id: string | null;
+        department_code: string | null;
+        department_name: string | null;
+      }>;
+
+    let accounts = queryAccounts();
+    if (accounts.length === 0) {
+      seedDemoData(false);
+      accounts = queryAccounts();
+    }
 
     const defaultAccount = accounts.find((a) => a.role === 'admin') || accounts[0];
     if (!defaultAccount) {

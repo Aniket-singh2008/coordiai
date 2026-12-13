@@ -79,7 +79,8 @@ interface NavGroup {
 }
 
 function AppShell() {
-  const { user, ready, perspectives, switching, switchPerspective } = useAuth();
+  const { user, ready, error: authError, perspectives, switching, switchPerspective, retryBootstrap } =
+    useAuth();
   const [routeUrl, setRouteUrl] = useState<string>(() => {
     const initial = `${window.location.pathname}${window.location.search}`;
     return initial === '/login' ? '/admin' : initial || '/';
@@ -125,18 +126,53 @@ function AppShell() {
 
   const { path, params } = parseRoute(routeUrl);
 
-  // Landing Page is directly accessible without any login
+  // Landing Page is directly accessible without waiting for session bootstrap
   if (path === '/' || path === '') {
     return <LandingPage onNavigate={navigate} />;
   }
 
-  // Wait briefly for instant automatic session bootstrap
+  // Wait briefly for automatic session bootstrap; never trap the user on a dead screen if a request failed
   if (!ready || !user) {
+    const failed = ready && !user;
     return (
-      <div className="min-h-screen bg-[#0A1120] text-slate-200 flex items-center justify-center">
-        <div className="text-center space-y-2">
-          <p className="font-display text-lg font-bold text-white tracking-tight">CoordiAI</p>
-          <p className="text-xs font-mono text-slate-400">Initializing civic workspace...</p>
+      <div className="min-h-screen bg-[#070D1C] civic-command-surface text-slate-200 flex items-center justify-center p-6">
+        <div className="max-w-sm w-full text-center space-y-4 bg-[#0B1429]/90 border border-slate-800 rounded-2xl p-7 shadow-2xl">
+          <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 mx-auto">
+            <Layers className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <p className="font-display text-lg font-bold text-white tracking-tight">CoordiAI</p>
+            <p className="mt-1 text-xs font-mono text-slate-400">
+              {failed ? 'Workspace session could not connect.' : 'Initializing civic workspace...'}
+            </p>
+          </div>
+          {!failed ? (
+            <div className="w-6 h-6 border-2 border-sky-400 border-t-transparent rounded-full animate-spin mx-auto" />
+          ) : (
+            <div className="space-y-3 pt-1">
+              {authError && (
+                <p className="text-xs text-rose-300 bg-rose-950/50 border border-rose-800/60 rounded-lg px-3 py-2">
+                  {authError}
+                </p>
+              )}
+              <div className="flex items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void retryBootstrap()}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-500 hover:to-sky-400 rounded-lg cursor-pointer"
+                >
+                  Retry Workspace
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/')}
+                  className="px-4 py-2 text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg cursor-pointer"
+                >
+                  Back to Home
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
